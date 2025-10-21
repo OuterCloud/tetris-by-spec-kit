@@ -108,6 +108,14 @@ export class TetrisEngine {
    * 设置事件监听器
    */
   setupEventListeners() {
+    // 清理现有的事件监听器，防止重复绑定
+    if (this.inputHandler) {
+      this.inputHandler.removeAllListeners("gameAction");
+    }
+    if (this.gameState) {
+      this.gameState.removeAllListeners();
+    }
+
     // 游戏状态事件
     this.gameState.on("gameStarted", () => {
       this.onGameStarted();
@@ -213,6 +221,14 @@ export class TetrisEngine {
   bindUIEvents() {
     // 开始按钮
     if (this.uiElements.startBtn) {
+      // 移除现有的事件监听器避免重复绑定
+      this.uiElements.startBtn.replaceWith(
+        this.uiElements.startBtn.cloneNode(true)
+      );
+      this.uiElements.startBtn =
+        document.getElementById("start-btn") ||
+        document.getElementById("startBtn");
+
       this.uiElements.startBtn.addEventListener("click", () => {
         this.startNewGame();
       });
@@ -220,15 +236,16 @@ export class TetrisEngine {
 
     // 暂停按钮
     if (this.uiElements.pauseBtn) {
+      // 移除现有的事件监听器避免重复绑定
+      this.uiElements.pauseBtn.replaceWith(
+        this.uiElements.pauseBtn.cloneNode(true)
+      );
+      this.uiElements.pauseBtn =
+        document.getElementById("pause-btn") ||
+        document.getElementById("pauseBtn");
+
       this.uiElements.pauseBtn.addEventListener("click", () => {
         this.togglePause();
-      });
-    }
-
-    // 重置按钮
-    if (this.uiElements.resetBtn) {
-      this.uiElements.resetBtn.addEventListener("click", () => {
-        this.resetGame();
       });
     }
   }
@@ -259,10 +276,10 @@ export class TetrisEngine {
     this.startGameLoop();
     this.startAutoSave();
 
-    // 播放背景音乐
-    if (this.config.enableSound) {
-      this.soundService.playMusic("tetris_theme_a.mp3");
-    }
+    // 播放背景音乐 (暂时禁用)
+    // if (this.config.enableSound) {
+    //   this.soundService.playMusic("tetris_theme_a.mp3");
+    // }
 
     this.updateUI();
   }
@@ -322,12 +339,24 @@ export class TetrisEngine {
    * @param {string} action - 游戏动作
    */
   handleGameAction(action) {
+    console.log(
+      `🎮 处理游戏动作: ${action}, 游戏状态: ${this.gameState.state}`
+    );
+
     if (this.gameState.state !== GAME_STATES.PLAYING) {
       // 处理非游戏状态下的动作
       switch (action) {
         case "pause":
           if (this.gameState.state === GAME_STATES.PAUSED) {
             this.resumeGame();
+          }
+          break;
+        case "hardDrop":
+          // 空格键在暂停状态下用于恢复游戏
+          if (this.gameState.state === GAME_STATES.PAUSED) {
+            this.resumeGame();
+          } else if (this.gameState.state === GAME_STATES.MENU) {
+            this.startNewGame();
           }
           break;
         case "restart":
@@ -412,6 +441,7 @@ export class TetrisEngine {
 
     this.isRunning = true;
     this.lastTimestamp = performance.now();
+    console.log("[DEBUG] Starting game loop at timestamp:", this.lastTimestamp);
     this.gameLoop();
 
     console.log("🔄 游戏循环已启动");
@@ -447,8 +477,8 @@ export class TetrisEngine {
       // 计算实际的deltaTime（避免累积误差）
       const actualDeltaTime = Math.min(deltaTime, this.frameInterval * 3); // 限制最大跳跃
 
-      // 更新游戏状态
-      this.update(actualDeltaTime);
+      // 更新游戏状态 - 传递实际时间戳而不是deltaTime
+      this.update(timestamp);
 
       // 渲染游戏
       this.render();
@@ -470,24 +500,22 @@ export class TetrisEngine {
   update(deltaTime) {
     // 只在游戏进行中更新状态
     if (this.gameState.state !== GAME_STATES.PLAYING) {
+      console.log(
+        "[DEBUG] TetrisEngine update skipped. Game state:",
+        this.gameState.state
+      );
       return;
     }
 
-    // 更新游戏状态
-    this.gameState.update(Date.now());
+    console.log(
+      "[DEBUG] TetrisEngine update running. Game state:",
+      this.gameState.state
+    );
+    // 更新游戏状态 - 使用performance.now()保持时间一致性
+    this.gameState.update(performance.now());
 
     // 更新输入处理器（游戏手柄支持）
     this.inputHandler.updateGamepad();
-
-    // 检查自动保存
-    const currentTime = Date.now();
-    if (
-      this.config.autoSave &&
-      currentTime - this.lastAutoSave > this.config.autoSaveInterval
-    ) {
-      this.autoSave();
-      this.lastAutoSave = currentTime;
-    }
 
     // 更新UI
     this.updateUI();
@@ -676,8 +704,46 @@ export class TetrisEngine {
       this.uiElements.linesElement.textContent = gameInfo.lines;
     }
 
+    // 更新游戏覆盖层状态
+    this.updateGameOverlay();
+
     // 更新按钮状态
     this.updateButtonStates();
+  }
+
+  /**
+   * 更新游戏覆盖层显示
+   */
+  updateGameOverlay() {
+    const state = this.gameState.state;
+    const gameOverlay = this.uiElements.gameOverlay;
+
+    if (!gameOverlay) return;
+
+    switch (state) {
+      case GAME_STATES.MENU:
+        gameOverlay.textContent = "点击开始游戏";
+        gameOverlay.classList.add("visible");
+        break;
+
+      case GAME_STATES.PLAYING:
+        gameOverlay.classList.remove("visible");
+        break;
+
+      case GAME_STATES.PAUSED:
+        gameOverlay.textContent = "游戏暂停";
+        gameOverlay.classList.add("visible");
+        break;
+
+      case GAME_STATES.GAME_OVER:
+        gameOverlay.textContent = "游戏结束";
+        gameOverlay.classList.add("visible");
+        break;
+
+      default:
+        gameOverlay.classList.remove("visible");
+        break;
+    }
   }
 
   /**
@@ -881,6 +947,14 @@ export class TetrisEngine {
     // 停止游戏循环
     this.stopGameLoop();
     this.stopAutoSave();
+
+    // 移除事件监听器
+    if (this.inputHandler) {
+      this.inputHandler.removeAllListeners("gameAction");
+    }
+    if (this.gameState) {
+      this.gameState.removeAllListeners();
+    }
 
     // 销毁服务组件
     this.renderer.destroy();

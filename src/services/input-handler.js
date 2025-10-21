@@ -21,7 +21,13 @@ export class InputHandler {
     this.repeatConfig = {
       initialDelay: 300, // 首次重复延迟（毫秒）
       repeatRate: 50, // 重复间隔（毫秒）
-      enabledKeys: ["ArrowLeft", "ArrowRight", "ArrowDown"], // 支持重复的按键
+      enabledKeys: ["ArrowDown"], // 只支持下键重复
+      // 不同动作的重复配置
+      actionConfig: {
+        moveLeft: { initialDelay: 250, repeatRate: 120 }, // 左移动稍慢
+        moveRight: { initialDelay: 250, repeatRate: 120 }, // 右移动稍慢
+        softDrop: { initialDelay: 200, repeatRate: 50 }, // 下落保持快速
+      },
     };
 
     // 按键时间记录
@@ -49,6 +55,18 @@ export class InputHandler {
     this.inputHistory = [];
     this.maxHistoryLength = 10;
 
+    // 事件监听器引用（用于正确销毁）
+    this.eventListeners = {
+      keydown: null,
+      keyup: null,
+      blur: null,
+      touchstart: null,
+      touchmove: null,
+      touchend: null,
+      gamepadconnected: null,
+      gamepaddisconnected: null,
+    };
+
     this.initialize();
   }
 
@@ -66,65 +84,88 @@ export class InputHandler {
    * 绑定键盘事件
    */
   bindKeyboardEvents() {
+    // 避免重复绑定
+    if (this.eventListeners.keydown) {
+      return;
+    }
+
     // 键盘按下事件
-    document.addEventListener("keydown", (event) => {
+    this.eventListeners.keydown = (event) => {
       this.handleKeyDown(event);
-    });
+    };
+    document.addEventListener("keydown", this.eventListeners.keydown);
 
     // 键盘松开事件
-    document.addEventListener("keyup", (event) => {
+    this.eventListeners.keyup = (event) => {
       this.handleKeyUp(event);
-    });
+    };
+    document.addEventListener("keyup", this.eventListeners.keyup);
 
     // 页面失去焦点时清空按键状态
-    window.addEventListener("blur", () => {
+    this.eventListeners.blur = () => {
       this.clearAllKeys();
-    });
+    };
+    window.addEventListener("blur", this.eventListeners.blur);
   }
 
   /**
    * 绑定触摸事件
    */
   bindTouchEvents() {
+    // 避免重复绑定
+    if (this.eventListeners.touchstart) {
+      return;
+    }
+
     // 触摸开始
-    document.addEventListener(
-      "touchstart",
-      (event) => {
-        this.handleTouchStart(event);
-      },
-      { passive: false }
-    );
+    this.eventListeners.touchstart = (event) => {
+      this.handleTouchStart(event);
+    };
+    document.addEventListener("touchstart", this.eventListeners.touchstart, {
+      passive: false,
+    });
 
     // 触摸移动
-    document.addEventListener(
-      "touchmove",
-      (event) => {
-        this.handleTouchMove(event);
-      },
-      { passive: false }
-    );
+    this.eventListeners.touchmove = (event) => {
+      this.handleTouchMove(event);
+    };
+    document.addEventListener("touchmove", this.eventListeners.touchmove, {
+      passive: false,
+    });
 
     // 触摸结束
-    document.addEventListener(
-      "touchend",
-      (event) => {
-        this.handleTouchEnd(event);
-      },
-      { passive: false }
-    );
+    this.eventListeners.touchend = (event) => {
+      this.handleTouchEnd(event);
+    };
+    document.addEventListener("touchend", this.eventListeners.touchend, {
+      passive: false,
+    });
   }
 
   /**
    * 绑定游戏手柄事件
    */
   bindGamepadEvents() {
-    window.addEventListener("gamepadconnected", (event) => {
-      this.handleGamepadConnected(event);
-    });
+    // 避免重复绑定
+    if (this.eventListeners.gamepadconnected) {
+      return;
+    }
 
-    window.addEventListener("gamepaddisconnected", (event) => {
+    this.eventListeners.gamepadconnected = (event) => {
+      this.handleGamepadConnected(event);
+    };
+    window.addEventListener(
+      "gamepadconnected",
+      this.eventListeners.gamepadconnected
+    );
+
+    this.eventListeners.gamepaddisconnected = (event) => {
       this.handleGamepadDisconnected(event);
-    });
+    };
+    window.addEventListener(
+      "gamepaddisconnected",
+      this.eventListeners.gamepaddisconnected
+    );
   }
 
   /**
@@ -282,7 +323,10 @@ export class InputHandler {
     // 映射按键到游戏动作
     const action = this.mapKeyToAction(key);
 
-    if (action && type === "down") {
+    if (
+      action &&
+      (type === "down" || (type === "repeat" && action === "softDrop"))
+    ) {
       this.emit("gameAction", action);
     }
 
@@ -334,6 +378,15 @@ export class InputHandler {
     // 清除现有定时器
     this.clearKeyRepeat(key);
 
+    // 获取按键对应的动作
+    const action = this.mapKeyToAction(key);
+
+    // 根据动作选择配置
+    const config = this.repeatConfig.actionConfig[action] || {
+      initialDelay: this.repeatConfig.initialDelay,
+      repeatRate: this.repeatConfig.repeatRate,
+    };
+
     // 设置初始延迟定时器
     const initialTimer = setTimeout(() => {
       // 设置重复定时器
@@ -349,13 +402,13 @@ export class InputHandler {
         } else {
           this.clearKeyRepeat(key);
         }
-      }, this.repeatConfig.repeatRate);
+      }, config.repeatRate);
 
       // 保存重复定时器引用
       if (this.keyTimers.has(key)) {
         this.keyTimers.get(key).repeatTimer = repeatTimer;
       }
-    }, this.repeatConfig.initialDelay);
+    }, config.initialDelay);
 
     // 保存定时器引用
     this.keyTimers.set(key, {
@@ -572,6 +625,20 @@ export class InputHandler {
   }
 
   /**
+   * 移除指定事件的所有监听器
+   * @param {string} event - 事件名称，如果不提供则移除所有事件的监听器
+   */
+  removeAllListeners(event) {
+    if (event) {
+      // 移除指定事件的所有监听器
+      this.callbacks.delete(event);
+    } else {
+      // 移除所有事件的监听器
+      this.callbacks.clear();
+    }
+  }
+
+  /**
    * 触发事件
    * @param {string} event - 事件名称
    * @param {*} data - 事件数据
@@ -625,6 +692,44 @@ export class InputHandler {
   destroy() {
     // 清空所有按键状态
     this.clearAllKeys();
+
+    // 移除所有事件监听器
+    if (this.eventListeners.keydown) {
+      document.removeEventListener("keydown", this.eventListeners.keydown);
+    }
+    if (this.eventListeners.keyup) {
+      document.removeEventListener("keyup", this.eventListeners.keyup);
+    }
+    if (this.eventListeners.blur) {
+      window.removeEventListener("blur", this.eventListeners.blur);
+    }
+    if (this.eventListeners.touchstart) {
+      document.removeEventListener(
+        "touchstart",
+        this.eventListeners.touchstart
+      );
+    }
+    if (this.eventListeners.touchmove) {
+      document.removeEventListener("touchmove", this.eventListeners.touchmove);
+    }
+    if (this.eventListeners.touchend) {
+      document.removeEventListener("touchend", this.eventListeners.touchend);
+    }
+    if (this.eventListeners.gamepadconnected) {
+      window.removeEventListener(
+        "gamepadconnected",
+        this.eventListeners.gamepadconnected
+      );
+    }
+    if (this.eventListeners.gamepaddisconnected) {
+      window.removeEventListener(
+        "gamepaddisconnected",
+        this.eventListeners.gamepaddisconnected
+      );
+    }
+
+    // 清空事件监听器引用
+    this.eventListeners = {};
 
     // 清空事件回调
     this.callbacks.clear();

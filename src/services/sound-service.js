@@ -60,11 +60,11 @@ export class SoundService {
       [SOUND_EVENTS.PAUSE]: 300,
     };
 
-    // 音乐播放列表
+    // 音乐播放列表 (暂时禁用)
     this.musicPlaylist = [
-      "tetris_theme_a.mp3",
-      "tetris_theme_b.mp3",
-      "tetris_theme_c.mp3",
+      // "tetris_theme_a.mp3",
+      // "tetris_theme_b.mp3",
+      // "tetris_theme_c.mp3",
     ];
     this.currentTrackIndex = 0;
     this.shuffleMode = false;
@@ -266,7 +266,16 @@ export class SoundService {
    * @param {Object} options - 播放选项
    */
   async playMusic(musicName, options = {}) {
+    console.log(`🎵 尝试播放音乐: ${musicName}`);
+
     if (!this.config.musicEnabled) {
+      console.log("🔇 音乐功能已禁用");
+      return;
+    }
+
+    // 如果播放列表为空，不播放任何音乐
+    if (this.musicPlaylist.length === 0) {
+      console.log("🎵 音乐播放列表为空，跳过音乐播放");
       return;
     }
 

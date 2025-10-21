@@ -68,9 +68,6 @@ class TetrisApp {
       pauseBtn:
         document.getElementById("pause-btn") ||
         document.getElementById("pauseBtn"),
-      resetBtn:
-        document.getElementById("restart-btn") ||
-        document.getElementById("resetBtn"),
       gameOverlay: document.querySelector(".game-overlay"),
       errorElement: document.getElementById("errorMessage"),
       loadingElement: document.getElementById("loading"),
@@ -83,7 +80,6 @@ class TetrisApp {
       "nextCanvas",
       "startBtn",
       "pauseBtn",
-      "resetBtn",
     ];
 
     for (const elementName of requiredElements) {
@@ -133,6 +129,13 @@ class TetrisApp {
    */
   async initializeGameEngine() {
     try {
+      // 如果游戏引擎已经存在，先销毁它
+      if (this.tetrisEngine) {
+        console.log("🗑️ 销毁现有游戏引擎...");
+        this.tetrisEngine.destroy();
+        this.tetrisEngine = null;
+      }
+
       // 创建游戏引擎实例
       this.tetrisEngine = new TetrisEngine(
         this.elements.gameCanvas,
@@ -352,11 +355,7 @@ class TetrisApp {
       }, 3000);
     }
 
-    // 显示游戏覆盖层提示
-    if (this.elements.gameOverlay) {
-      this.elements.gameOverlay.textContent = "点击开始游戏";
-      this.elements.gameOverlay.classList.add("visible");
-    }
+    // 游戏覆盖层现在由游戏引擎统一管理，无需在这里设置
   }
 
   /**
@@ -427,7 +426,10 @@ let tetrisApp = null;
 // 应用启动函数
 function startTetrisApp() {
   if (!tetrisApp) {
+    console.log("🚀 启动俄罗斯方块应用...");
     tetrisApp = new TetrisApp();
+  } else {
+    console.log("⚠️ 应用已经启动，跳过重复初始化");
   }
   return tetrisApp;
 }

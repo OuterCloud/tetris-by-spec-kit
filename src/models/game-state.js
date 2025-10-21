@@ -109,6 +109,11 @@ export class GameState {
     this.generateNextPiece();
     this.spawnNewPiece();
     this.setState(GAME_STATES.PLAYING);
+    // 让update方法来初始化lastDropTime，确保时间同步
+    this.lastDropTime = 0;
+    console.log(
+      "[DEBUG] Game started. LastDropTime will be initialized in first update."
+    );
     this.emit("gameStarted");
   }
 
@@ -179,9 +184,35 @@ export class GameState {
 
     this.lastUpdateTime = currentTime;
 
+    // 首次更新时初始化lastDropTime
+    if (this.lastDropTime === 0) {
+      this.lastDropTime = currentTime;
+      console.log(
+        "[DEBUG] LastDropTime initialized in update to:",
+        this.lastDropTime
+      );
+      return;
+    }
+
     // 检查是否需要自动下降
-    if (currentTime - this.lastDropTime >= this.dropSpeed) {
-      this.moveCurrentPieceDown();
+    const timeSinceLastDrop = currentTime - this.lastDropTime;
+    // console.log(
+    //   "[DEBUG] Time check - Current:",
+    //   currentTime,
+    //   "LastDrop:",
+    //   this.lastDropTime,
+    //   "Diff:",
+    //   timeSinceLastDrop,
+    //   "DropSpeed:",
+    //   this.dropSpeed,
+    //   "ShouldDrop:",
+    //   timeSinceLastDrop >= this.dropSpeed
+    // );
+
+    if (timeSinceLastDrop >= this.dropSpeed) {
+      //   console.log("[DEBUG] Auto-drop triggered!");
+      const moved = this.moveCurrentPieceDown();
+      //   console.log("[DEBUG] Auto-drop attempted. Success:", moved);
       this.lastDropTime = currentTime;
     }
 
@@ -292,10 +323,12 @@ export class GameState {
     if (this.board.canPlaceTetromino(preview)) {
       this.currentPiece.moveDown();
       this.scoreSystem.addSoftDropPoints(1);
+      //   console.log("[DEBUG] Piece moved down successfully.");
       this.emit("pieceMoved", { direction: "down", piece: this.currentPiece });
       return true;
     } else {
       // 方块无法继续下降，锁定它
+      //   console.log("[DEBUG] Piece cannot move down. Locking piece.");
       this.lockCurrentPiece();
       return false;
     }
@@ -544,6 +577,20 @@ export class GameState {
       if (index !== -1) {
         callbacks.splice(index, 1);
       }
+    }
+  }
+
+  /**
+   * 移除指定事件的所有监听器
+   * @param {string} event - 事件名称，如果不提供则移除所有事件的监听器
+   */
+  removeAllListeners(event) {
+    if (event) {
+      // 移除指定事件的所有监听器
+      this.eventCallbacks.delete(event);
+    } else {
+      // 移除所有事件的监听器
+      this.eventCallbacks.clear();
     }
   }
 
