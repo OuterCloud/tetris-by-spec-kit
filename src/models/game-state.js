@@ -333,7 +333,12 @@ export class GameState {
    */
   moveCurrentPieceDown(isAutomatic = false) {
     if (!this.currentPiece || this.state !== GAME_STATES.PLAYING) {
-      console.log("[DEBUG] moveCurrentPieceDown blocked - state:", this.state, "hasPiece:", !!this.currentPiece);
+      console.log(
+        "[DEBUG] moveCurrentPieceDown blocked - state:",
+        this.state,
+        "hasPiece:",
+        !!this.currentPiece
+      );
       return false;
     }
 
@@ -382,7 +387,12 @@ export class GameState {
     // 添加硬降得分
     if (dropDistance > 0) {
       this.scoreSystem.addHardDropPoints(dropDistance);
-      console.log("[DEBUG] Hard drop scored. Distance:", dropDistance, "Points:", dropDistance * 2);
+      console.log(
+        "[DEBUG] Hard drop scored. Distance:",
+        dropDistance,
+        "Points:",
+        dropDistance * 2
+      );
       this.emit("pieceHardDropped", {
         distance: dropDistance,
         piece: this.currentPiece,
