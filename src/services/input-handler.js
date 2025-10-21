@@ -41,6 +41,7 @@ export class InputHandler {
       currentY: 0,
       isActive: false,
       swipeThreshold: 50, // 滑动阈值
+      startTarget: null,
     };
 
     // 游戏手柄支持
@@ -238,6 +239,12 @@ export class InputHandler {
       this.touchState.startY = touch.clientY;
       this.touchState.currentX = touch.clientX;
       this.touchState.currentY = touch.clientY;
+      // 记录起始元素，避免点击 UI 控件时触发游戏手势（例如暂停按钮触发 hardDrop）
+      try {
+        this.touchState.startTarget = event.target || touch.target || null;
+      } catch (e) {
+        this.touchState.startTarget = null;
+      }
     }
   }
 
@@ -288,6 +295,22 @@ export class InputHandler {
    * 处理触摸手势
    */
   processTouchGesture() {
+    // 如果触摸起始于交互式 UI（按钮、链接、具有 role="button" 的元素等），忽略游戏手势处理
+    const startTarget = this.touchState.startTarget;
+    if (startTarget) {
+      try {
+        if (
+          startTarget.tagName === "BUTTON" ||
+          startTarget.closest("button, [role=\"button\"], a, input, .control, .ui-button")
+        ) {
+          // 重置并返回，不触发游戏手势
+          this.touchState.startTarget = null;
+          return;
+        }
+      } catch (e) {
+        // ignore
+      }
+    }
     const deltaX = this.touchState.currentX - this.touchState.startX;
     const deltaY = this.touchState.currentY - this.touchState.startY;
     const threshold = this.touchState.swipeThreshold;
