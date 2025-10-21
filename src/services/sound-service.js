@@ -16,8 +16,8 @@ export class SoundService {
 
     // 音效配置
     this.config = {
-      masterVolume: 0.7,
-      musicVolume: 0.6,
+      masterVolume: 0.8,
+      musicVolume: 0.8,
       soundVolume: 0.8,
       musicEnabled: true,
       soundEnabled: true,
@@ -72,6 +72,13 @@ export class SoundService {
 
     // 程序化音乐循环计时器
     this.musicLoopTimeout = null;
+    this.testToneTimeout = null;
+
+    // 活跃的音频振荡器列表
+    this.activeOscillators = [];
+
+    // 标记上一次是否由暂停触发（用于在重新开始时重启程序化音乐）
+    this.wasMusicPaused = false;
 
     this.initialize();
   }
@@ -328,6 +335,7 @@ export class SoundService {
    * 停止背景音乐
    */
   stopMusic() {
+    // 停止音频源
     if (this.musicSource) {
       try {
         this.musicSource.stop();
@@ -335,34 +343,91 @@ export class SoundService {
         // 音源可能已经停止
       }
       this.musicSource = null;
-      this.currentMusic = null;
     }
+
+    // 停止所有活跃的振荡器（程序化音乐）
+    this.activeOscillators.forEach((oscillator) => {
+      try {
+        oscillator.stop();
+      } catch (error) {
+        // 振荡器可能已经停止
+      }
+    });
+    this.activeOscillators = [];
 
     // 清除程序化音乐循环计时器
     if (this.musicLoopTimeout) {
       clearTimeout(this.musicLoopTimeout);
       this.musicLoopTimeout = null;
     }
-  }
 
+    // 清除测试音调计时器
+    if (this.testToneTimeout) {
+      clearTimeout(this.testToneTimeout);
+      this.testToneTimeout = null;
+    }
+
+    // 重置当前音乐状态
+    this.currentMusic = null;
+
+    // 清除暂停标记
+    this.wasMusicPaused = false;
+
+    console.log("🔇 背景音乐已停止");
+  }
   /**
    * 暂停背景音乐
    */
   pauseMusic() {
-    if (this.musicGain) {
-      this.musicGain.gain.setValueAtTime(0, this.audioContext.currentTime);
+    if (!this.isAudioContextInitialized) return;
+
+    // 标记为由暂停触发
+    this.wasMusicPaused = true;
+
+    if (this.musicGain && this.audioContext) {
+      try {
+        this.musicGain.gain.setValueAtTime(0, this.audioContext.currentTime);
+      } catch (e) {
+        // defensive - ignore
+      }
     }
   }
 
   /**
    * 恢复背景音乐
    */
-  resumeMusic() {
-    if (this.musicGain) {
-      this.musicGain.gain.setValueAtTime(
-        this.config.musicVolume,
-        this.audioContext.currentTime
-      );
+  async resumeMusic() {
+    if (!this.isAudioContextInitialized) return;
+
+    try {
+      // 确保音频上下文处于运行状态
+      if (this.audioContext && this.audioContext.state === "suspended") {
+        await this.audioContext.resume();
+      }
+
+      if (this.musicGain && this.audioContext) {
+        try {
+          this.musicGain.gain.setValueAtTime(
+            this.config.musicVolume,
+            this.audioContext.currentTime
+          );
+        } catch (e) {
+          // defensive
+        }
+      }
+
+      // 如果此前是通过暂停而不是完全停止音乐，或者当前没有音乐，则尝试重新播放程序化音乐
+      if (
+        (this.currentMusic === null || this.wasMusicPaused) &&
+        this.config.musicEnabled
+      ) {
+        console.log("🎵 恢复时重新开始或继续背景音乐");
+        // 清除暂停标记，playGeneratedMusic 会自行处理重复播放的保护
+        this.wasMusicPaused = false;
+        await this.playGeneratedMusic();
+      }
+    } catch (error) {
+      console.warn("恢复背景音乐失败:", error);
     }
   }
 
@@ -718,6 +783,12 @@ export class SoundService {
       return;
     }
 
+    // 防止重复播放
+    if (this.currentMusic === "generated") {
+      console.log("🎵 程序化音乐已在播放中，跳过重复播放");
+      return;
+    }
+
     try {
       // 确保音频上下文已初始化
       await this.initializeAudioContext();
@@ -727,17 +798,38 @@ export class SoundService {
         return;
       }
 
+      // 先停止所有音乐
       this.stopMusic();
-      this.currentMusic = "generated";
 
+      // 确保 musicGain 存在并恢复到配置的音量（处理 pause 将 gain 设置为 0 的情况）
+      if (this.musicGain && this.audioContext) {
+        try {
+          // 如果 audioContext 暂停，先恢复
+          if (this.audioContext.state === "suspended") {
+            await this.audioContext.resume();
+            console.log("音频上下文已在 playGeneratedMusic 中恢复");
+          }
+          this.musicGain.gain.setValueAtTime(
+            this.config.musicVolume,
+            this.audioContext.currentTime
+          );
+        } catch (e) {
+          console.warn("恢复 musicGain 时出错:", e);
+        }
+      }
       console.log("🎵 开始播放程序化背景音乐");
+
+      // 设置状态
+      this.currentMusic = "generated";
 
       // 先播放一个测试音调
       this.playTestTone();
 
       // 延迟播放主旋律
-      setTimeout(() => {
-        this.playTetrisStyleMusic();
+      this.testToneTimeout = setTimeout(() => {
+        if (this.currentMusic === "generated") {
+          this.playTetrisStyleMusic();
+        }
       }, 500);
     } catch (error) {
       console.error("播放程序化音乐失败:", error);
@@ -867,19 +959,19 @@ export class SoundService {
     fullMelody.forEach(({ note, duration }, index) => {
       if (note > 0) {
         // 跳过休止符
-        // 主旋律
-        this.playTone(note, currentTime, duration, 0.3);
+        // 主旋律 (提高音量)
+        this.playTone(note, currentTime, duration, 0.5);
 
-        // 添加八度低音和声 (音量较小)
+        // 添加八度低音和声 (提高音量)
         if (note > 200) {
           // 避免过低的频率
-          this.playTone(note / 2, currentTime, duration, 0.1);
+          this.playTone(note / 2, currentTime, duration, 0.2);
         }
 
-        // 添加五度和声 (音量更小)
+        // 添加五度和声 (提高音量)
         if (index % 4 === 0) {
           // 每4个音符添加一次和声
-          this.playTone(note * 1.5, currentTime, duration, 0.08);
+          this.playTone(note * 1.5, currentTime, duration, 0.15);
         }
 
         if (index < 10) {
@@ -994,10 +1086,24 @@ export class SoundService {
     oscillator.start(startTime);
     oscillator.stop(startTime + duration);
 
-    console.log(
-      `音符播放: ${frequency}Hz, 音量: ${finalVolume}, 连接到:`,
-      this.musicGain ? "musicGain" : "destination"
-    );
+    // 将振荡器添加到活跃列表中
+    this.activeOscillators.push(oscillator);
+
+    // 在振荡器结束后从活跃列表中移除
+    oscillator.onended = () => {
+      const index = this.activeOscillators.indexOf(oscillator);
+      if (index > -1) {
+        this.activeOscillators.splice(index, 1);
+      }
+    };
+
+    // 只在调试时显示日志
+    if (Math.random() < 0.1) {
+      // 只显示10%的音符日志
+      console.log(
+        `音符播放: ${frequency}Hz, 音量: ${finalVolume}, 活跃振荡器数: ${this.activeOscillators.length}`
+      );
+    }
   }
 
   /**

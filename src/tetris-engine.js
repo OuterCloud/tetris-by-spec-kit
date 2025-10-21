@@ -278,6 +278,12 @@ export class TetrisEngine {
 
     // 播放背景音乐 (程序化生成)
     if (this.config.enableSound) {
+      // 停止任何现有音乐（处理从暂停直接重新开始的情况），然后重新启动程序化音乐
+      try {
+        this.soundService.stopMusic();
+      } catch (e) {
+        // defensive
+      }
       this.soundService.playGeneratedMusic().catch((error) => {
         console.warn("背景音乐播放失败:", error);
       });
