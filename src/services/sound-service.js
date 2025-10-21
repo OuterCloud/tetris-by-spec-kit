@@ -70,6 +70,9 @@ export class SoundService {
     this.shuffleMode = false;
     this.repeatMode = "playlist"; // 'none', 'one', 'playlist'
 
+    // 程序化音乐循环计时器
+    this.musicLoopTimeout = null;
+
     this.initialize();
   }
 
@@ -294,7 +297,8 @@ export class SoundService {
         if (audioBuffer) {
           this.musicCache.set(musicName, audioBuffer);
         } else {
-          console.warn(`无法加载音乐文件: ${musicName}`);
+          console.log(`无法加载音乐文件: ${musicName}，使用程序化背景音乐`);
+          this.playGeneratedMusic();
           return;
         }
       }
@@ -332,6 +336,12 @@ export class SoundService {
       }
       this.musicSource = null;
       this.currentMusic = null;
+    }
+
+    // 清除程序化音乐循环计时器
+    if (this.musicLoopTimeout) {
+      clearTimeout(this.musicLoopTimeout);
+      this.musicLoopTimeout = null;
     }
   }
 
@@ -701,12 +711,308 @@ export class SoundService {
   }
 
   /**
+   * 播放程序化生成的背景音乐
+   */
+  async playGeneratedMusic() {
+    if (!this.config.musicEnabled) {
+      return;
+    }
+
+    try {
+      // 确保音频上下文已初始化
+      await this.initializeAudioContext();
+
+      if (!this.audioContext) {
+        console.warn("音频上下文初始化失败，无法播放程序化音乐");
+        return;
+      }
+
+      this.stopMusic();
+      this.currentMusic = "generated";
+
+      console.log("🎵 开始播放程序化背景音乐");
+
+      // 先播放一个测试音调
+      this.playTestTone();
+
+      // 延迟播放主旋律
+      setTimeout(() => {
+        this.playTetrisStyleMusic();
+      }, 500);
+    } catch (error) {
+      console.error("播放程序化音乐失败:", error);
+    }
+  }
+
+  /**
+   * 播放俄罗斯方块风格的背景音乐
+   */
+  playTetrisStyleMusic() {
+    if (!this.config.musicEnabled || this.currentMusic !== "generated") {
+      console.log("音乐已禁用或当前音乐不是程序化音乐");
+      return;
+    }
+
+    if (!this.audioContext) {
+      console.error("音频上下文未初始化，无法播放程序化音乐");
+      return;
+    }
+
+    // 检查音频上下文状态
+    if (this.audioContext.state === "suspended") {
+      console.log("音频上下文被暂停，尝试恢复...");
+      this.audioContext
+        .resume()
+        .then(() => {
+          console.log("音频上下文已恢复");
+          this.playTetrisStyleMusic();
+        })
+        .catch((error) => {
+          console.error("恢复音频上下文失败:", error);
+        });
+      return;
+    }
+
+    const context = this.audioContext;
+    const now = context.currentTime;
+
+    console.log(
+      "🎵 播放程序化音乐，当前时间:",
+      now,
+      "音频状态:",
+      context.state
+    );
+
+    // 完整的俄罗斯方块主题旋律 (Korobeiniki - 完整版)
+    const melodyA = [
+      // A段主旋律 - 第一部分
+      { note: 659.25, duration: 0.5 }, // E5
+      { note: 493.88, duration: 0.25 }, // B4
+      { note: 523.25, duration: 0.25 }, // C5
+      { note: 587.33, duration: 0.5 }, // D5
+      { note: 523.25, duration: 0.25 }, // C5
+      { note: 493.88, duration: 0.25 }, // B4
+      { note: 440.0, duration: 0.5 }, // A4
+      { note: 440.0, duration: 0.25 }, // A4
+      { note: 523.25, duration: 0.25 }, // C5
+      { note: 659.25, duration: 0.5 }, // E5
+      { note: 587.33, duration: 0.25 }, // D5
+      { note: 523.25, duration: 0.25 }, // C5
+      { note: 493.88, duration: 0.75 }, // B4
+      { note: 523.25, duration: 0.25 }, // C5
+      { note: 587.33, duration: 0.5 }, // D5
+      { note: 659.25, duration: 0.5 }, // E5
+      { note: 523.25, duration: 0.5 }, // C5
+      { note: 440.0, duration: 0.5 }, // A4
+      { note: 440.0, duration: 1.0 }, // A4
+      { note: 0, duration: 0.25 }, // 休止符
+
+      // A段主旋律 - 第二部分
+      { note: 587.33, duration: 0.75 }, // D5
+      { note: 698.46, duration: 0.25 }, // F5
+      { note: 880.0, duration: 0.5 }, // A5
+      { note: 783.99, duration: 0.25 }, // G5
+      { note: 698.46, duration: 0.25 }, // F5
+      { note: 659.25, duration: 0.75 }, // E5
+      { note: 523.25, duration: 0.25 }, // C5
+      { note: 659.25, duration: 0.5 }, // E5
+      { note: 587.33, duration: 0.25 }, // D5
+      { note: 523.25, duration: 0.25 }, // C5
+      { note: 493.88, duration: 0.5 }, // B4
+      { note: 493.88, duration: 0.25 }, // B4
+      { note: 523.25, duration: 0.25 }, // C5
+      { note: 587.33, duration: 0.5 }, // D5
+      { note: 659.25, duration: 0.5 }, // E5
+      { note: 523.25, duration: 0.5 }, // C5
+      { note: 440.0, duration: 0.5 }, // A4
+      { note: 440.0, duration: 1.0 }, // A4
+      { note: 0, duration: 0.5 }, // 休止符
+    ];
+
+    const melodyB = [
+      // B段副旋律
+      { note: 659.25, duration: 0.5 }, // E5
+      { note: 523.25, duration: 0.5 }, // C5
+      { note: 587.33, duration: 0.5 }, // D5
+      { note: 493.88, duration: 0.5 }, // B4
+      { note: 523.25, duration: 0.5 }, // C5
+      { note: 440.0, duration: 0.5 }, // A4
+      { note: 415.3, duration: 0.5 }, // G#4
+      { note: 440.0, duration: 1.0 }, // A4
+      { note: 0, duration: 0.25 }, // 休止符
+
+      { note: 659.25, duration: 0.5 }, // E5
+      { note: 523.25, duration: 0.5 }, // C5
+      { note: 587.33, duration: 0.5 }, // D5
+      { note: 493.88, duration: 0.5 }, // B4
+      { note: 523.25, duration: 0.25 }, // C5
+      { note: 659.25, duration: 0.25 }, // E5
+      { note: 880.0, duration: 0.75 }, // A5
+      { note: 783.99, duration: 0.25 }, // G5
+      { note: 659.25, duration: 1.0 }, // E5
+      { note: 0, duration: 0.5 }, // 休止符
+    ];
+
+    // 创建完整的旋律序列：A-A-B-A
+    const fullMelody = [
+      ...melodyA, // 第一遍A段
+      ...melodyA, // 第二遍A段
+      ...melodyB, // B段
+      ...melodyA, // 第三遍A段
+    ];
+
+    let currentTime = now;
+
+    // 播放完整旋律
+    fullMelody.forEach(({ note, duration }, index) => {
+      if (note > 0) {
+        // 跳过休止符
+        // 主旋律
+        this.playTone(note, currentTime, duration, 0.3);
+
+        // 添加八度低音和声 (音量较小)
+        if (note > 200) {
+          // 避免过低的频率
+          this.playTone(note / 2, currentTime, duration, 0.1);
+        }
+
+        // 添加五度和声 (音量更小)
+        if (index % 4 === 0) {
+          // 每4个音符添加一次和声
+          this.playTone(note * 1.5, currentTime, duration, 0.08);
+        }
+
+        if (index < 10) {
+          // 只显示前10个音符的日志，避免控制台刷屏
+          console.log(
+            `播放音符 ${
+              index + 1
+            }: ${note}Hz, 开始时间: ${currentTime}, 持续: ${duration}s`
+          );
+        }
+      }
+      currentTime += duration;
+    });
+
+    // 计算总时长并设置循环
+    const totalDuration = fullMelody.reduce(
+      (sum, note) => sum + note.duration,
+      0
+    );
+
+    // 设置循环播放
+    this.musicLoopTimeout = setTimeout(() => {
+      if (this.currentMusic === "generated" && this.config.musicEnabled) {
+        this.playTetrisStyleMusic();
+      }
+    }, totalDuration * 1000);
+  }
+
+  /**
+   * 播放测试音调
+   */
+  playTestTone() {
+    if (!this.audioContext) return;
+
+    const context = this.audioContext;
+    const oscillator = context.createOscillator();
+    const gainNode = context.createGain();
+
+    oscillator.type = "sine";
+    oscillator.frequency.setValueAtTime(440, context.currentTime); // A4
+
+    gainNode.gain.setValueAtTime(0.3, context.currentTime);
+    gainNode.gain.exponentialRampToValueAtTime(
+      0.001,
+      context.currentTime + 0.5
+    );
+
+    oscillator.connect(gainNode);
+    gainNode.connect(context.destination);
+
+    oscillator.start(context.currentTime);
+    oscillator.stop(context.currentTime + 0.5);
+
+    console.log("🔊 播放测试音调: 440Hz");
+  }
+
+  /**
+   * 播放单个音调
+   * @param {number} frequency - 频率 (Hz)
+   * @param {number} startTime - 开始时间
+   * @param {number} duration - 持续时间 (秒)
+   * @param {number} volume - 音量 (0-1)
+   * @param {string} waveform - 波形类型
+   */
+  playTone(frequency, startTime, duration, volume = 0.1, waveform = "square") {
+    if (!this.audioContext) {
+      return;
+    }
+
+    const context = this.audioContext;
+
+    // 创建振荡器和增益节点
+    const oscillator = context.createOscillator();
+    const gainNode = context.createGain();
+
+    // 设置波形 (根据频率选择合适的波形)
+    if (frequency < 300) {
+      oscillator.type = "triangle"; // 低音用三角波
+    } else if (frequency > 800) {
+      oscillator.type = "sawtooth"; // 高音用锯齿波
+    } else {
+      oscillator.type = "square"; // 中音用方波
+    }
+    oscillator.frequency.setValueAtTime(frequency, startTime);
+
+    // 设置音量包络 (快速攻击，缓慢衰减)
+    const finalVolume =
+      volume * this.config.musicVolume * this.config.masterVolume;
+    gainNode.gain.setValueAtTime(0, startTime);
+    gainNode.gain.linearRampToValueAtTime(finalVolume, startTime + 0.02);
+    gainNode.gain.exponentialRampToValueAtTime(
+      finalVolume * 0.7,
+      startTime + duration * 0.7
+    );
+    gainNode.gain.exponentialRampToValueAtTime(
+      0.001,
+      startTime + duration - 0.02
+    );
+    gainNode.gain.setValueAtTime(0, startTime + duration);
+
+    // 连接音频节点
+    oscillator.connect(gainNode);
+
+    // 直接连接到目标输出（避免musicGain可能的问题）
+    if (this.musicGain) {
+      gainNode.connect(this.musicGain);
+    } else {
+      gainNode.connect(context.destination);
+    }
+
+    // 开始和停止播放
+    oscillator.start(startTime);
+    oscillator.stop(startTime + duration);
+
+    console.log(
+      `音符播放: ${frequency}Hz, 音量: ${finalVolume}, 连接到:`,
+      this.musicGain ? "musicGain" : "destination"
+    );
+  }
+
+  /**
    * 销毁音效服务
    */
   destroy() {
     // 停止所有音频
     this.stopAllSounds();
     this.stopMusic();
+
+    // 清除循环计时器
+    if (this.musicLoopTimeout) {
+      clearTimeout(this.musicLoopTimeout);
+      this.musicLoopTimeout = null;
+    }
 
     // 关闭音频上下文
     if (this.audioContext) {

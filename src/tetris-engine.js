@@ -276,10 +276,12 @@ export class TetrisEngine {
     this.startGameLoop();
     this.startAutoSave();
 
-    // 播放背景音乐 (暂时禁用)
-    // if (this.config.enableSound) {
-    //   this.soundService.playMusic("tetris_theme_a.mp3");
-    // }
+    // 播放背景音乐 (程序化生成)
+    if (this.config.enableSound) {
+      this.soundService.playGeneratedMusic().catch((error) => {
+        console.warn("背景音乐播放失败:", error);
+      });
+    }
 
     this.updateUI();
   }
