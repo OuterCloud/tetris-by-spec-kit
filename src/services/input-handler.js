@@ -301,7 +301,9 @@ export class InputHandler {
       try {
         if (
           startTarget.tagName === "BUTTON" ||
-          startTarget.closest("button, [role=\"button\"], a, input, .control, .ui-button")
+          startTarget.closest(
+            'button, [role="button"], a, input, .control, .ui-button'
+          )
         ) {
           // 重置并返回，不触发游戏手势
           this.touchState.startTarget = null;
