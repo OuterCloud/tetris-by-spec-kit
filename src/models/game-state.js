@@ -226,9 +226,9 @@ export class GameState {
     // );
 
     if (timeSinceLastDrop >= this.dropSpeed) {
-      //   console.log("[DEBUG] Auto-drop triggered!");
-      const moved = this.moveCurrentPieceDown();
-      //   console.log("[DEBUG] Auto-drop attempted. Success:", moved);
+      console.log("[DEBUG] Auto-drop triggered!");
+      const moved = this.moveCurrentPieceDown(true); // 标记为自动下落，不加软降分
+      console.log("[DEBUG] Auto-drop attempted. Success:", moved);
       this.lastDropTime = currentTime;
     }
 
@@ -328,23 +328,28 @@ export class GameState {
 
   /**
    * 向下移动当前方块（软降）
+   * @param {boolean} isAutomatic - 是否为自动下落（非用户主动操作）
    * @returns {boolean} 是否移动成功
    */
-  moveCurrentPieceDown() {
+  moveCurrentPieceDown(isAutomatic = false) {
     if (!this.currentPiece || this.state !== GAME_STATES.PLAYING) {
+      console.log("[DEBUG] moveCurrentPieceDown blocked - state:", this.state, "hasPiece:", !!this.currentPiece);
       return false;
     }
 
     const preview = this.currentPiece.getMovePreview(0, 1);
     if (this.board.canPlaceTetromino(preview)) {
       this.currentPiece.moveDown();
-      this.scoreSystem.addSoftDropPoints(1);
-      //   console.log("[DEBUG] Piece moved down successfully.");
+      // 只在非自动下落时（用户按下键时）才给软降分
+      if (!isAutomatic) {
+        this.scoreSystem.addSoftDropPoints(1);
+        console.log("[DEBUG] Soft drop scored +1. isAutomatic:", isAutomatic);
+      }
       this.emit("pieceMoved", { direction: "down", piece: this.currentPiece });
       return true;
     } else {
       // 方块无法继续下降，锁定它
-      //   console.log("[DEBUG] Piece cannot move down. Locking piece.");
+      console.log("[DEBUG] Piece cannot move down. Locking piece.");
       this.lockCurrentPiece();
       return false;
     }
@@ -356,6 +361,7 @@ export class GameState {
    */
   hardDropCurrentPiece() {
     if (!this.currentPiece || this.state !== GAME_STATES.PLAYING) {
+      console.log("[DEBUG] hardDrop blocked - state:", this.state);
       return 0;
     }
 
@@ -363,7 +369,8 @@ export class GameState {
     let dropDistance = 0;
 
     // 不断向下移动直到无法移动
-    while (this.moveCurrentPieceDown()) {
+    // 使用 isAutomatic=true 避免在硬降过程中累积软降分数
+    while (this.moveCurrentPieceDown(true)) {
       dropDistance++;
     }
 
@@ -375,6 +382,7 @@ export class GameState {
     // 添加硬降得分
     if (dropDistance > 0) {
       this.scoreSystem.addHardDropPoints(dropDistance);
+      console.log("[DEBUG] Hard drop scored. Distance:", dropDistance, "Points:", dropDistance * 2);
       this.emit("pieceHardDropped", {
         distance: dropDistance,
         piece: this.currentPiece,
