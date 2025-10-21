@@ -128,9 +128,13 @@ export class GameState {
 
       // 为避免用户点击暂停时立刻触发一次自动下落（从而产生软降分），
       // 在暂停时重置 lastDropTime/lastUpdateTime 为当前高精度时间。
-      const now = performance.now();
-      this.lastDropTime = now;
-      this.lastUpdateTime = now;
+      // 但如果 lastDropTime 为 0（游戏刚开始还未进行第一次 update），则保持为 0，
+      // 等待 update 方法来正确初始化。
+      if (this.lastDropTime !== 0) {
+        const now = performance.now();
+        this.lastDropTime = now;
+        this.lastUpdateTime = now;
+      }
       this.emit("gamePaused");
     }
   }
@@ -146,9 +150,13 @@ export class GameState {
       // 为了避免恢复时立即触发一次自动下落（从而造成额外的软降得分），
       // 使用高精度时间重新初始化 lastDropTime/lastUpdateTime 为当前帧时间。
       // 这样会把下次自动下落延迟到正常的 dropSpeed 之后。
-      const now = performance.now();
-      this.lastDropTime = now;
-      this.lastUpdateTime = now;
+      // 但如果 lastDropTime 为 0（游戏刚开始还未进行第一次 update），则保持为 0，
+      // 等待 update 方法来正确初始化。
+      if (this.lastDropTime !== 0) {
+        const now = performance.now();
+        this.lastDropTime = now;
+        this.lastUpdateTime = now;
+      }
 
       this.emit("gameResumed");
     }
