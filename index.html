@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>俄罗斯方块游戏</title>
+    <link rel="stylesheet" href="assets/styles/main.css" />
+  </head>
+  <body>
+    <div id="game-container">
+      <header class="game-header">
+        <h1>俄罗斯方块</h1>
+      </header>
+
+      <main class="game-main">
+        <div class="game-area">
+          <canvas id="game-canvas" width="300" height="600"></canvas>
+          <div class="game-overlay" id="game-overlay"></div>
+        </div>
+
+        <aside class="game-sidebar">
+          <div class="score-panel">
+            <div class="score-item">
+              <label>分数</label>
+              <span id="score">0</span>
+            </div>
+            <div class="score-item">
+              <label>关卡</label>
+              <span id="level">1</span>
+            </div>
+            <div class="score-item">
+              <label>消除行数</label>
+              <span id="lines">0</span>
+            </div>
+            <div class="score-item">
+              <label>最高分</label>
+              <span id="high-score">0</span>
+            </div>
+          </div>
+
+          <div class="next-panel">
+            <label>下一个方块</label>
+            <canvas id="next-canvas" width="120" height="120"></canvas>
+          </div>
+
+          <div class="controls-panel">
+            <button id="start-btn" class="game-btn">开始游戏</button>
+            <button id="pause-btn" class="game-btn" disabled>暂停</button>
+            <button id="restart-btn" class="game-btn">重新开始</button>
+          </div>
+
+          <div class="instructions">
+            <h3>控制说明</h3>
+            <ul>
+              <li>← → 左右移动</li>
+              <li>↓ 加速下落</li>
+              <li>↑ 旋转</li>
+              <li>空格 硬降</li>
+              <li>ESC 暂停</li>
+            </ul>
+          </div>
+        </aside>
+      </main>
+
+      <footer class="game-footer">
+        <p>&copy; 2025 俄罗斯方块游戏</p>
+      </footer>
+    </div>
+
+    <script type="module" src="main.js"></script>
+  </body>
+</html>
