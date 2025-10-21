@@ -137,10 +137,12 @@ export class GameState {
       this.setState(this.previousState || GAME_STATES.PLAYING);
       this.previousState = null;
 
-      // 调整时间以补偿暂停时间
-      const pauseDuration = Date.now() - this.pausedTime;
-      this.lastDropTime += pauseDuration;
-      this.lastUpdateTime += pauseDuration;
+      // 为了避免恢复时立即触发一次自动下落（从而造成额外的软降得分），
+      // 使用高精度时间重新初始化 lastDropTime/lastUpdateTime 为当前帧时间。
+      // 这样会把下次自动下落延迟到正常的 dropSpeed 之后。
+      const now = performance.now();
+      this.lastDropTime = now;
+      this.lastUpdateTime = now;
 
       this.emit("gameResumed");
     }
